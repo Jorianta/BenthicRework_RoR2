@@ -12,27 +12,49 @@ namespace BenthicRework.compat
     {
         private static bool? _enabled;
 
-        public static bool enabled {
-            get {
-                if (_enabled == null) {
-                    _enabled = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.Gorakh.ItemQualities");
+        public static bool enabled
+        {
+            get
+            {
+                if (_enabled == null)
+                {
+                    _enabled = BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.Goorakh.ItemQualities");
                 }
                 return (bool)_enabled;
             }
         }
 
-        public static bool BenthicQualityEffectHandler(CharacterMaster master, Inventory.ItemTransformation itemTransformation, List<ItemIndex> upgradableItems)
+        public static bool IsBenthicBloom(ItemIndex item)
         {
-            if(enabled) _BenthicQualityEffectHandler(master, itemTransformation, upgradableItems);
-            return enabled;
+            if (item == DLC1Content.Items.CloverVoid.itemIndex) return true;
+            return enabled && _IsBenthicBloomQuality(item);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
-        private static void _BenthicQualityEffectHandler(CharacterMaster master, Inventory.ItemTransformation itemTransformation, List<ItemIndex> upgradableItems)
+        private static bool _IsBenthicBloomQuality(ItemIndex item)
         {
-            // ItemQualities.Items.CloverVoid.upgradeItemQualities();
-            
-        
+            for (int tier = 0; tier < (int)ItemQualities.QualityTier.Count; tier++)
+            {
+                if (ItemQualities.QualityCatalog.GetItemIndexOfQuality(DLC1Content.Items.CloverVoid.itemIndex, (ItemQualities.QualityTier)tier) == item) return true;
+            }
+            return false;
+        }
+
+        public static int TotalBenthicCopies(Inventory inventory, int vanillaCount)
+        {
+            return enabled ? _TotalBenthicCopies(inventory) : vanillaCount;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+        private static int _TotalBenthicCopies(Inventory inventory)
+        {
+            int total = 0;
+            for (int tier = 0; tier < (int)ItemQualities.QualityTier.Count; tier++)
+            {
+                ItemIndex idx = ItemQualities.QualityCatalog.GetItemIndexOfQuality(DLC1Content.Items.CloverVoid.itemIndex, (ItemQualities.QualityTier)tier);
+                if (idx != ItemIndex.None) total += inventory.GetItemCountEffective(idx);
+            }
+            return total;
         }
     }
 }
