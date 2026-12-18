@@ -3,21 +3,13 @@ using R2API;
 using R2API.Utils;
 using RoR2;
 using UnityEngine;
-using RiskOfOptions;
 using MonoMod.Cil;
 using Mono.Cecil.Cil;
 using System;
 using BepInEx.Configuration;
-using RiskOfOptions.OptionConfigs;
-using RiskOfOptions.Options;
-
-
-
 using System.Collections.Generic;
 using UnityEngine.AddressableAssets;
 using Newtonsoft.Json.Utilities;
-
-
 
 namespace BenthicRework
 {
@@ -96,19 +88,8 @@ namespace BenthicRework
             // CustomBadTiers = Config.Bind<ItemTier[]>("Allowed Upgrades", "Tier Blacklist", [], "Other Item Tiers Benthic should not upgrade.");
             // CustomBadItems = Config.Bind<ItemIndex[]>("Allowed Upgrades", "Item Blacklists", [], "Other Items Benthic should not upgrade.");
 
-            //Set the max to 100, because only god can judge.
-            ModSettingsManager.AddOption(new IntSliderOption(StacksUpgraded,
-                new IntSliderConfig { min = 0, max = 100 }));
-            ModSettingsManager.AddOption(new IntSliderOption(ItemsAdded,
-                new IntSliderConfig { min = 1, max = 100 }));
-            ModSettingsManager.AddOption(new CheckBoxOption(UpgradeLunars));
-            ModSettingsManager.AddOption(new CheckBoxOption(UpgradeHexes));
-            ModSettingsManager.AddOption(new CheckBoxOption(UpgradeSelf));
-
-
-            ModSettingsManager.SetModDescription("Braq's Big Beautiful Benthic Bloom Betterer");
-            var sprite = Addressables.LoadAssetAsync<Sprite>("RoR2/DLC1/CloverVoid/texCloverVoidIcon.png").WaitForCompletion();
-            if(sprite != null) ModSettingsManager.SetModIcon(sprite);
+            // sent to the compat.cs house
+            compat.RiskOfOptionsCompat.Register(StacksUpgraded, ItemsAdded, UpgradeLunars, UpgradeHexes, UpgradeSelf);
 
             UpdateText();
 
