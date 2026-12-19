@@ -41,6 +41,7 @@ namespace BenthicRework
         public static ConfigEntry<bool> UpgradeSelf;
 
         // Prevents free handouts from stages that basically give little to no challenge
+        // Most of these need not be defined since they also dont advance stage counter
         private static readonly HashSet<string> BlacklistedScenes = new HashSet<string>
         {
             "bazaar",
@@ -132,88 +133,20 @@ namespace BenthicRework
             int num = StacksUpgraded.Value;
             int num2 = ItemsAdded.Value;
             if (num == 0 || num2 == 0) return itemCount;
-
+            
             SceneDef sceneDef = SceneCatalog.GetSceneDefForCurrentScene();
-            if (sceneDef && BlacklistedScenes.Contains(sceneDef.baseSceneName)) return 0;
+            if (sceneDef && (sceneDef.preventStageAdvanceCounter || BlacklistedScenes.Contains(sceneDef.baseSceneName))) return 0;
 
-            bool upSelf = UpgradeSelf.Value;
-            bool upLunar = UpgradeLunars.Value;
-            bool upHex = UpgradeHexes.Value;
-            itemCount = compat.QualityModCompatibility.TotalBenthicCopies(characterMaster.inventory, itemCount);
+            int upgrades = num * characterMaster.inventory.GetItemCountEffective(DLC1Content.Items.CloverVoid.itemIndex);
 
-            int listCount = itemsCollected.Count;
-            int upgrades = itemCount * num;
-
-            bool[] wasUpgraded = new bool[listCount];
-
-            int i = 0;
-            int j = 0;
-            while (i < upgrades)
+            bool successfulUpgrade = false;
+            if (compat.QualityModCompatibility.enabled)
             {
-                if (j >= listCount)
-                {
-                    if (i == 0)
-                    {
-                        //no upgradeable items found
-                        break;
-                    }
-
-                    //back to the first item in the list
-                    j = 0;
-                    continue;
-                }
-
-                ItemIndex item = itemsCollected[j];
-                ItemTierDef tierDef = ItemTierCatalog.GetItemTierDef(ItemCatalog.GetItemDef(item).tier); // for the custom item tiers
-
-                ItemTier[] badTiers = [ItemTier.Lunar, ItemTier.NoTier];
-
-                if ((item == DLC1Content.Items.CloverVoid.itemIndex && !upSelf) ||
-                    ItemCatalog.GetItemDef(item).tier == ItemTier.Lunar && !upLunar ||
-                    ItemCatalog.GetItemDef(item).tier == ItemTier.Hex && !upHex ||
-                    ItemCatalog.GetItemDef(item).tier == ItemTier.Page ||
-                    ItemCatalog.GetItemDef(item).tier == ItemTier.NoTier ||
-                    (tierDef && tierDef.name == "Sibylline") ||
-                    (tierDef && tierDef.name == "Highlander") ||
-                    characterMaster.inventory.GetItemCountPermanent(item) == 0)
-                {
-                    //skip this item
-                    j++;
-                    continue;
-                }
-                // if(Array.IndexOf(CustomBadItems.Value, item) >= 0 ||
-                //    Array.IndexOf(CustomBadTiers.Value, ItemCatalog.GetItemDef(item).tier) >= 0)
-                // {
-                //     //skip this item
-                //     j++;
-                //     continue;
-                // }
-
-
-                // compat.QualityModCompatibility.BenthicQualityEffectHandler(characterMaster, )
-
-                wasUpgraded[j] = true;
-                characterMaster.inventory.GiveItemPermanent(item, num2);
-
-                i++;
-                j++;
+                successfulUpgrade = compat.QualityModCompatibility.tryQualityUpgradeEffect(characterMaster, itemsCollected);
             }
+            else successfulUpgrade = DoUpgradeEffect(upgrades, characterMaster, itemsCollected, BaseUpgradeEffect);
 
-            for (int k = 0; k < listCount; k++)
-            {
-                if (wasUpgraded[k])
-                {
-                    CharacterMasterNotificationQueue.PushItemNotification(new CharacterMasterNotificationQueue.PushItemNotificationArgs
-                    {
-                        characterMaster = characterMaster,
-                        itemIndex = itemsCollected[k],
-                        isTemporary = false,
-                        isRental = false
-                    });
-                }
-            }
-
-            if (i > 0 && characterMaster.bodyInstanceObject)
+            if (successfulUpgrade && characterMaster.bodyInstanceObject)
             {
                 Util.PlaySound("Play_item_proc_extraLife", characterMaster.bodyInstanceObject);
             }
@@ -242,6 +175,88 @@ namespace BenthicRework
         private void ReplaceString(string token, string newtext)
         {
             LanguageAPI.Add(token, newtext);
+        }
+        
+        private static void BaseUpgradeEffect(Inventory inventory, ItemIndex item)
+        {
+            int num2 = ItemsAdded.Value;
+            inventory.GiveItemPermanent(item, num2);
+        }
+
+        private static bool CanUpgrade(Inventory inventory, ItemIndex item)
+        {
+            bool upSelf = UpgradeSelf.Value;
+            bool upLunar = UpgradeLunars.Value;
+            bool upHex = UpgradeHexes.Value;
+
+            ItemTierDef tierDef = ItemTierCatalog.GetItemTierDef(ItemCatalog.GetItemDef(item).tier); // for the custom item tiers
+
+            return inventory.GetItemCountPermanent(item) == 0 ||
+                (item == DLC1Content.Items.CloverVoid.itemIndex && !upSelf) ||
+                ItemCatalog.GetItemDef(item).tier == ItemTier.Lunar && !upLunar ||
+                ItemCatalog.GetItemDef(item).tier == ItemTier.Hex && !upHex ||
+                ItemCatalog.GetItemDef(item).tier == ItemTier.Page ||
+                ItemCatalog.GetItemDef(item).tier == ItemTier.NoTier ||
+                (tierDef && tierDef.name == "Sibylline") ||
+                (tierDef && tierDef.name == "Highlander");
+            
+        }
+
+        public static bool DoUpgradeEffect(int upgrades, CharacterMaster characterMaster, List<ItemIndex> itemsCollected, Action<Inventory, ItemIndex> upgradeEffect)
+        {
+            int listCount = itemsCollected.Count;
+            Inventory inventory = characterMaster.inventory;
+
+            bool[] wasUpgraded = new bool[listCount];
+
+            int i = 0;
+            int j = 0;
+            while (i < upgrades)
+            {
+                if (j >= listCount)
+                {
+                    if (i == 0)
+                    {
+                        //no upgradeable items found
+                        break;
+                    }
+
+                    //back to the first item in the list
+                    j = 0;
+                    continue;
+                }
+
+                ItemIndex item = itemsCollected[j];
+
+                if (! CanUpgrade(inventory, item))
+                {
+                    //skip this item
+                    j++;
+                    continue;
+                }
+
+                wasUpgraded[j] = true;
+                upgradeEffect(inventory, item);
+
+                i++;
+                j++;
+            }
+
+            for (int k = 0; k < listCount; k++)
+            {
+                if (wasUpgraded[k])
+                {
+                    CharacterMasterNotificationQueue.PushItemNotification(new CharacterMasterNotificationQueue.PushItemNotificationArgs
+                    {
+                        characterMaster = characterMaster,
+                        itemIndex = itemsCollected[k],
+                        isTemporary = false,
+                        isRental = false
+                    });
+                }
+            }
+
+            return i>0;
         }
     }
 }

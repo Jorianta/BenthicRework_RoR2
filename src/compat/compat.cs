@@ -1,4 +1,5 @@
 
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using BepInEx.Configuration;
@@ -8,6 +9,7 @@ using RiskOfOptions.Options;
 using RoR2;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
+using ItemQualities;
 
 namespace BenthicRework.compat
 {
@@ -26,38 +28,50 @@ namespace BenthicRework.compat
                 return (bool)_enabled;
             }
         }
-
-        public static bool IsBenthicBloom(ItemIndex item)
+      
+        public static bool tryQualityUpgradeEffect(CharacterMaster characterMaster, List<ItemIndex> itemsCollected)
         {
-            if (item == DLC1Content.Items.CloverVoid.itemIndex) return true;
-            return enabled && _IsBenthicBloomQuality(item);
+             return enabled ? _tryQualityUpgradeEffect(characterMaster, itemsCollected) : false;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
-        private static bool _IsBenthicBloomQuality(ItemIndex item)
+        private static bool _tryQualityUpgradeEffect(CharacterMaster characterMaster, List<ItemIndex> itemsCollected)
         {
-            for (int tier = 0; tier < (int)ItemQualities.QualityTier.Count; tier++)
-            {
-                if (ItemQualities.QualityCatalog.GetItemIndexOfQuality(DLC1Content.Items.CloverVoid.itemIndex, (ItemQualities.QualityTier)tier) == item) return true;
+            if (!enabled) return false;
+
+            bool successfulUpgrade = false;
+
+            Inventory inventory = characterMaster.inventory;
+            
+            int itemsAdded = BenthicRework.ItemsAdded.Value;
+
+            for (int tier = 0; tier < (int)QualityTier.Count; tier++)
+            {   
+                ItemIndex qualityIdx = QualityCatalog.GetItemIndexOfQuality(DLC1Content.Items.CloverVoid.itemIndex, (QualityTier)tier);
+                if (qualityIdx == ItemIndex.None) continue;
+                
+                int qualityUpgrades = inventory.GetItemCountEffective(qualityIdx)*itemsAdded;
+                if(qualityUpgrades == 0) continue;
+
+                Action<Inventory, ItemIndex> effect = getQualityUpgradeEffect((QualityTier)tier);
+                successfulUpgrade = successfulUpgrade || BenthicRework.DoUpgradeEffect(qualityUpgrades, characterMaster, itemsCollected, effect);
             }
-            return false;
+
+            return successfulUpgrade;
         }
 
-        public static int TotalBenthicCopies(Inventory inventory, int vanillaCount)
-        {
-            return enabled ? _TotalBenthicCopies(inventory) : vanillaCount;
-        }
-
+        // the quality upgrade effect is to add items of benthic's own quality tier
         [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
-        private static int _TotalBenthicCopies(Inventory inventory)
+        private static Action<Inventory, ItemIndex> getQualityUpgradeEffect(QualityTier tier)
         {
-            int total = 0;
-            for (int tier = 0; tier < (int)ItemQualities.QualityTier.Count; tier++)
+            return (inventory, item) =>
             {
-                ItemIndex idx = ItemQualities.QualityCatalog.GetItemIndexOfQuality(DLC1Content.Items.CloverVoid.itemIndex, (ItemQualities.QualityTier)tier);
-                if (idx != ItemIndex.None) total += inventory.GetItemCountEffective(idx);
-            }
-            return total;
+                int num2 = BenthicRework.ItemsAdded.Value;
+
+                ItemIndex qualityItem = QualityCatalog.GetItemIndexOfQuality(item, tier);
+
+                inventory.GiveItemPermanent(qualityItem, num2);
+            };
         }
     }
 
